@@ -1,0 +1,31 @@
+{
+  "name": "simple-url-manager",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "forwardPorts": [
+    5173,
+    3000
+  ],
+  "portsAttributes": {
+    "5173": {
+      "label": "node vite"
+    },
+    "3000": {
+      "label": "go chi"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "esbenp.prettier-vscode",
+        "golang.go",
+        "42Crunch.vscode-openapi",
+        "oderwat.indent-rainbow",
+        "oxc.oxc-vscode",
+        "bradlc.vscode-tailwindcss",
+        "clinyong.vscode-css-modules"
+      ]
+    }
+  }
+}

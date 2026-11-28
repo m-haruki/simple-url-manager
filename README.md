@@ -1,1 +1,3 @@
-# simple-url-manager
+# Simple URL Manager
+
+simple-url-manager
