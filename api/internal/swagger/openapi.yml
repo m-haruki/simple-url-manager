@@ -54,25 +54,27 @@ paths:
             schema:
               type: object
               properties:
+                slug:
+                  type: string
                 to:
                   type: string
                 method:
+                  type: string
                   enum:
-                    - 301
-                    - 302
-                    - 307
-                    - 308
-                    - meta
-                    - js
+                    - '301'
+                    - '302'
                 expire:
                   type: string
                   format: date-time
               required:
+                - slug
                 - to
+                - method
                 - expire
               example:
+                slug: example
                 to: https://example.com
-                method: 302
+                method: '302'
                 expire: '2026-11-28T15:30:45Z'
       responses:
         '201':
@@ -134,6 +136,12 @@ paths:
       responses:
         '204':
           description: Updated
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           description: Not Arrowed
           content:
@@ -168,32 +176,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: string
-                      format: uuid
-                    to:
-                      type: string
-                    method:
-                      enum:
-                        - 301
-                        - 302
-                        - 307
-                        - 308
-                        - meta
-                        - js
-                    expire:
-                      type: string
-                      format: date-time
-                  required:
-                    - to
-                    - expire
-                  example:
-                    id: dcf10874-5035-479b-9826-d27545a15181
-                    to: https://example.com
-                    method: 302
-                    expire: '2026-11-28T15:30:45Z'
+                  $ref: '#/components/schemas/Url'
         '403':
           description: Not Arrowed
           content:
@@ -215,3 +198,38 @@ components:
           type: string
       example:
         message: Bad Request
+    Url:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        to:
+          type: string
+        method:
+          type: string
+          enum:
+            - '301'
+            - '302'
+        created_at:
+          type: string
+          format: date-time
+        expire:
+          type: string
+          format: date-time
+      required:
+        - id
+        - slug
+        - to
+        - method
+        - created_at
+        - expire
+      example:
+        id: dcf10874-5035-479b-9826-d27545a15181
+        slug: example
+        to: https://example.com
+        method: '302'
+        created_at: '2026-11-28T15:20:15Z'
+        expire: '2026-11-28T15:30:45Z'

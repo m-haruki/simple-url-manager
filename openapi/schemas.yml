@@ -7,3 +7,38 @@ components:
           type: string
       example:
         message: Bad Request
+    Url:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        to:
+          type: string
+        method:
+          type: string
+          enum:
+            - "301"
+            - "302"
+        created_at:
+          type: string
+          format: date-time
+        expire:
+          type: string
+          format: date-time
+      required:
+        - id
+        - slug
+        - to
+        - method
+        - created_at
+        - expire
+      example:
+        id: dcf10874-5035-479b-9826-d27545a15181
+        slug: example
+        to: https://example.com
+        method: "302"
+        created_at: 2026-11-28T15:20:15Z
+        expire: 2026-11-28T15:30:45Z

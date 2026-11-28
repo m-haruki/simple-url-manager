@@ -21,17 +21,70 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for UrlMethod.
+const (
+	UrlMethodN301 UrlMethod = "301"
+	UrlMethodN302 UrlMethod = "302"
+)
+
+// Valid indicates whether the value is a known member of the UrlMethod enum.
+func (e UrlMethod) Valid() bool {
+	switch e {
+	case UrlMethodN301:
+		return true
+	case UrlMethodN302:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateURLJSONBodyMethod.
+const (
+	CreateURLJSONBodyMethodN301 CreateURLJSONBodyMethod = "301"
+	CreateURLJSONBodyMethodN302 CreateURLJSONBodyMethod = "302"
+)
+
+// Valid indicates whether the value is a known member of the CreateURLJSONBodyMethod enum.
+func (e CreateURLJSONBodyMethod) Valid() bool {
+	switch e {
+	case CreateURLJSONBodyMethodN301:
+		return true
+	case CreateURLJSONBodyMethodN302:
+		return true
+	default:
+		return false
+	}
+}
+
 // Error Example: {"message":"Bad Request"}
 type Error struct {
 	Message *string `json:"message,omitempty"`
 }
 
+// Url Example: {"created_at":"2026-11-28T15:20:15Z","expire":"2026-11-28T15:30:45Z","id":"dcf10874-5035-479b-9826-d27545a15181","method":"302","slug":"example","to":"https://example.com"}
+type Url struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Expire    time.Time          `json:"expire"`
+	Id        openapi_types.UUID `json:"id"`
+	Method    UrlMethod          `json:"method"`
+	Slug      string             `json:"slug"`
+	To        string             `json:"to"`
+}
+
+// UrlMethod defines model for Url.Method.
+type UrlMethod string
+
 // CreateURLJSONBody defines body for CreateURL for application/json ContentType.
 type CreateURLJSONBody struct {
-	Expire time.Time `json:"expire"`
-	Method any       `json:"method,omitempty"`
-	To     string    `json:"to"`
+	Expire time.Time               `json:"expire"`
+	Method CreateURLJSONBodyMethod `json:"method"`
+	Slug   string                  `json:"slug"`
+	To     string                  `json:"to"`
 }
+
+// CreateURLJSONBodyMethod defines model for CreateURLJSONBody.Method.
+type CreateURLJSONBodyMethod string
 
 // UpdateURLJSONBody defines body for UpdateURL for application/json ContentType.
 type UpdateURLJSONBody struct {
@@ -426,6 +479,20 @@ func (response UpdateURL204Response) VisitUpdateURLResponse(w http.ResponseWrite
 	return nil
 }
 
+type UpdateURL400JSONResponse Error
+
+func (response UpdateURL400JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateURL403JSONResponse Error
 
 func (response UpdateURL403JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
@@ -475,12 +542,7 @@ type GetURLsResponseObject interface {
 	VisitGetURLsResponse(w http.ResponseWriter) error
 }
 
-type GetURLs200JSONResponse []struct {
-	Expire time.Time           `json:"expire"`
-	Id     *openapi_types.UUID `json:"id,omitempty"`
-	Method any                 `json:"method,omitempty"`
-	To     string              `json:"to"`
-}
+type GetURLs200JSONResponse []Url
 
 func (response GetURLs200JSONResponse) VisitGetURLsResponse(w http.ResponseWriter) error {
 
@@ -697,22 +759,22 @@ func (sh *strictHandler) GetURLs(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"zFdNb+M2EP0rxLRHyZL8kQ/estk0DeCmRVJfNvCBFscWE4lUyVGyhqH/XlCy7KwdA5tdJNkbJT3ODGfe",
-	"m6FWkJqiNBo1OeArcGmGhWiWF9Ya6xf4VRRljn5ZoHNigcDhk5DsBv+r0BHUAZTWlGhJofsGtgJalh7u",
-	"yCq9gLoOujdmdo8pQe1fKT03HpwaTSIlv6xsDhwyotLxKFooyqpZLzVFVISZsNWDipzyUYWVzcNCaLFA",
-	"6wOR6FKrSlJGA4cz1qLY5GbMXGYsoUbLnhRl7O+rz+c9CCBXKWrXBKtF4UO7vJ6ws/kcrWGXHi9y9k81",
-	"y1XKxi2WPQ56MQQ/FGQ0y80sKoTS0fjq/OL69sKHTYp8huF2G+5f60MF8IjWteeJe3Ev8XhTohalAg6D",
-	"XtLrQwCloKxJfpShyCnzywU2udzNSQtgaYbpA0MtS6M0sbmxTJr0Aa3Pii+n8DuuJHD4s9lx7jdAABZd",
-	"abRra92Ph/s+WvzSRzqM4660qJtwRFnmKm2MR/fO6C3v/Op3i3Pg8Fu0JWbUfnVRS8mGMt/622Hj6D18",
-	"TnTWnbIOwGFaWUVL4HfTAFxVFMIuN5lgXepILBzwO6+6wmiY+q1RQ6MVlMa9UK5zi4KQaXzyrNgvTft9",
-	"cjNuCtOk4JORy1ed/5nC8WupLAKHftw/CpMk7J/8m4z4IObD0RcIoEDKjAQ+iPsBkHlG/7URz//9jtCZ",
-	"XcHc2EIQcJCCMCRVIAS7XWLrZgWoqwL43SBOAu9zEB8Hg/ikQQgI4N7BtG4jeanZ+Iwoi9LnnAwEXSDT",
-	"F/vQFk22wnqP6cmh8siPYvowHry9z2tD7Mxa89Sd8/TtfX6uWpNNL3w3TV9pQqtFzm7RPqJlHfCwvtfy",
-	"bPXXqdsLeiPtaKVk3ehbUJrtM2hSyrUF1pJzX+MtpPVRCisKJLTe0zPpgkznSXxyPAxH8WAUDo9PZ+Hp",
-	"Sf8olP3j0XAkklFykoCftcCbYQFBN++UhF3uB88yuVFsVTXIXZVN367xHPE45snoy882lJ1O8FNNYHio",
-	"hPLjBDl8H59/mErLX1iMWykdEqM7eC26RPIbHcuVo30JXiL5r/u3n9clQhEW7pUjV8nvV/c7jWclv6Mx",
-	"fMQU37wQ1orli9e2j9XqL6qcDfvHytG+eJqd3lQ7dKrmvyfyPyD1dAPeVdT6jrsZM+vnOtgFenMblH+o",
-	"p/X/AwA=",
+	"5Fddc6M2FP0rmts+ggF/bBLestk0zUyadpL6pTuejgzXRhuQWEkk6/Hw3ztXGOwYp9l0m3Rn+ibQke7X",
+	"uYfLGhJVlEqitAbiNZgkw4K75bnWStMCv/CizJGWBRrDlwgxvOcpu8HPFRoLtQelViVqK9A8gq3BrkqC",
+	"G6uFXEJde+0bNf+EiTs71fmemUQjt5j+yS3EMAyH7/wo8ofHv0eTeBjG0eQP8AC/lEJjb38UxmO3L1KI",
+	"IU0WUXh8NPYn4Wjij49O5v7J8fCdnw6PJuMJjybRcQQeFGgzRfhROAQPTF4tIe4c8sAqiCGztjRxEGxe",
+	"DxJV9CPf9XwNC6ULWkHKLfpWFAhd/G1GtpF8LV6kj7BVJdJDsDaoNaCsCog/wiikYCnG2QF8E/W6v2HV",
+	"gde1Bxo/V0JjSlc7F9wNDt9Z93Yz0oU667GA7hNy4SwlSlqeuARWOt/J/FLYrJpT4oPCz7iu7kRgBBXD",
+	"r3TuF1zyJWpyOUWTaFFaoSTEcMoaFJveXDGTKW1RomYPwmbs18sPZwPwIBcJSuOqIHlBrl1cT9npYoFa",
+	"sQvC85z9Vs1zkbCrBsvuR4MQvH/kZDDP1TwouJDB1eXZ+fXtucu0sNQAcLt195dNUB7cozZNPOEgHESE",
+	"VyVKXgoi7iAaEHVLbjNHxCBDntuMlkt0udzPSQNgSYbJHUOZlkpIyxZKs1Qld6gpK0RtTicuqTt+difO",
+	"6ABQ+U2ppGl4PwzHfRsNfkWejsOwLS1K5w4vy1wk7vLgk1Fyqz60+lHjAmL4IdjKU9DsmqARJkeZx/b2",
+	"NGnyFjanMmujpB7CpNLCriD+OPPAVEXB9arLBGtTZ/nSUNckqiiUhBkdDapGBktlDpTrzHURk/hArOiX",
+	"ptmf3lxB05do7HuVrl4U/44APyeu/55gvlT83lTVDgra32rY9rTVFda9LomeKm36X3XJOBy9vs1rZdmp",
+	"1uqhjfPk9W1+qJornY6+mR5cSota8pzdor5HzVrg09qwae2md1tlIDHoZCFYi7R22sBtkvUZNC3TzQ2s",
+	"IWdfHxpIY6PkmhdoUZOlnbb/2mlJkE360IDXfivd5/8x972dTD4zq9Sz1xOtd3HYTIzfqDx7yvBNIjB+",
+	"qoT/MxEYv43Nn1Ql0+9YALbt+5QAmCfHuAu0dNCwXBjbb/sLtLTbn9ZelghhsTDPZYR+47a/d1xrvjo4",
+	"MO0y/e1Z951yoKvjlTC2TwN3kq5qJLtyfxwBjf71rAPvc2MzXXYivXmuvX0gXdeh6KGe1X8NAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

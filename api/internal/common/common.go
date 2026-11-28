@@ -23,7 +23,7 @@ func New(db *pgxpool.Pool) *CommonHandler {
 func (h *CommonHandler) HealthCheck(ctx context.Context, request openapi.HealthCheckRequestObject) (openapi.HealthCheckResponseObject, error) {
 	err := h.q.Check(ctx)
 	if err != nil {
-		return openapi.HealthCheck500JSONResponse{}, nil
+		return openapi.HealthCheck500JSONResponse{}, err
 	}
 	return openapi.HealthCheck204Response{}, nil
 }

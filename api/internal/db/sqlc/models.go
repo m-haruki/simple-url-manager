@@ -8,7 +8,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type TestTable struct {
-	ID   pgtype.UUID
-	Name string
+type Url struct {
+	ID        pgtype.UUID
+	Slug      string
+	ToUrl     string
+	Method    string
+	CreatedAt pgtype.Timestamptz
+	Expire    pgtype.Timestamptz
 }
