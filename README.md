@@ -1,3 +1,3 @@
 # Simple URL Manager
 
-simple-url-manager
+A simple URL shortener with OIDC.

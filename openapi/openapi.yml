@@ -1,0 +1,40 @@
+openapi: 3.1.2
+info:
+  title: Simple URL Manager
+  version: 0.0.1
+  description: A simple URL shortener with OIDC.
+  contact:
+    url: https://github.com/m-haruki/simple-url-manager
+  license:
+    name: GNU Affero General Public License v3.0
+    url: https://github.com/m-haruki/simple-url-manager/blob/main/LICENSE
+servers:
+  - url: /api
+tags:
+  - name: common
+    description: common
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Health Check
+      description: A health check endpoint for docker.
+      tags:
+        - common
+      security: []
+      responses:
+        "204":
+          description: Healthy
+        "503":
+          description: Unhealthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                required:
+                  - message
+                example:
+                  message: Bad Request
