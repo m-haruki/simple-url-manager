@@ -13,17 +13,51 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Error Example: {"message":"Bad Request"}
+type Error struct {
+	Message *string `json:"message,omitempty"`
+}
+
+// CreateURLJSONBody defines body for CreateURL for application/json ContentType.
+type CreateURLJSONBody struct {
+	Expire time.Time `json:"expire"`
+	Method any       `json:"method,omitempty"`
+	To     string    `json:"to"`
+}
+
+// UpdateURLJSONBody defines body for UpdateURL for application/json ContentType.
+type UpdateURLJSONBody struct {
+	Expire time.Time `json:"expire"`
+}
+
+// CreateURLJSONRequestBody defines body for CreateURL for application/json ContentType.
+type CreateURLJSONRequestBody CreateURLJSONBody
+
+// UpdateURLJSONRequestBody defines body for UpdateURL for application/json ContentType.
+type UpdateURLJSONRequestBody UpdateURLJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// HealthCheck Health Check
 	// (GET /health)
 	HealthCheck(w http.ResponseWriter, r *http.Request)
+	// CreateURL Create URL
+	// (POST /url)
+	CreateURL(w http.ResponseWriter, r *http.Request)
+	// UpdateURL Update URL
+	// (PATCH /url/{id})
+	UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetURLs Get URLs List
+	// (GET /urls)
+	GetURLs(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -32,6 +66,24 @@ type Unimplemented struct{}
 // HealthCheck Health Check
 // (GET /health)
 func (_ Unimplemented) HealthCheck(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateURL Create URL
+// (POST /url)
+func (_ Unimplemented) CreateURL(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateURL Update URL
+// (PATCH /url/{id})
+func (_ Unimplemented) UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetURLs Get URLs List
+// (GET /urls)
+func (_ Unimplemented) GetURLs(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -49,6 +101,60 @@ func (siw *ServerInterfaceWrapper) HealthCheck(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.HealthCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateURL operation middleware
+func (siw *ServerInterfaceWrapper) CreateURL(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateURL(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateURL operation middleware
+func (siw *ServerInterfaceWrapper) UpdateURL(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateURL(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetURLs operation middleware
+func (siw *ServerInterfaceWrapper) GetURLs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetURLs(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -175,6 +281,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/health", wrapper.HealthCheck)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/url", wrapper.CreateURL)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/url/{id}", wrapper.UpdateURL)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/urls", wrapper.GetURLs)
+	})
 
 	return r
 }
@@ -194,18 +309,215 @@ func (response HealthCheck204Response) VisitHealthCheckResponse(w http.ResponseW
 	return nil
 }
 
-type HealthCheck503JSONResponse struct {
-	Message string `json:"message"`
-}
+type HealthCheck400JSONResponse Error
 
-func (response HealthCheck503JSONResponse) VisitHealthCheckResponse(w http.ResponseWriter) error {
+func (response HealthCheck400JSONResponse) VisitHealthCheckResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(503)
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HealthCheck500JSONResponse Error
+
+func (response HealthCheck500JSONResponse) VisitHealthCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateURLRequestObject struct {
+	Body *CreateURLJSONRequestBody
+}
+
+type CreateURLResponseObject interface {
+	VisitCreateURLResponse(w http.ResponseWriter) error
+}
+
+type CreateURL201Response struct {
+}
+
+func (response CreateURL201Response) VisitCreateURLResponse(w http.ResponseWriter) error {
+	w.WriteHeader(201)
+	return nil
+}
+
+type CreateURL400JSONResponse Error
+
+func (response CreateURL400JSONResponse) VisitCreateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateURL403JSONResponse Error
+
+func (response CreateURL403JSONResponse) VisitCreateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateURL409JSONResponse Error
+
+func (response CreateURL409JSONResponse) VisitCreateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateURL500JSONResponse Error
+
+func (response CreateURL500JSONResponse) VisitCreateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateURLRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateURLJSONRequestBody
+}
+
+type UpdateURLResponseObject interface {
+	VisitUpdateURLResponse(w http.ResponseWriter) error
+}
+
+type UpdateURL204Response struct {
+}
+
+func (response UpdateURL204Response) VisitUpdateURLResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateURL403JSONResponse Error
+
+func (response UpdateURL403JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateURL404JSONResponse Error
+
+func (response UpdateURL404JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateURL500JSONResponse Error
+
+func (response UpdateURL500JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetURLsRequestObject struct {
+}
+
+type GetURLsResponseObject interface {
+	VisitGetURLsResponse(w http.ResponseWriter) error
+}
+
+type GetURLs200JSONResponse []struct {
+	Expire time.Time           `json:"expire"`
+	Id     *openapi_types.UUID `json:"id,omitempty"`
+	Method any                 `json:"method,omitempty"`
+	To     string              `json:"to"`
+}
+
+func (response GetURLs200JSONResponse) VisitGetURLsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetURLs403JSONResponse Error
+
+func (response GetURLs403JSONResponse) VisitGetURLsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetURLs500JSONResponse Error
+
+func (response GetURLs500JSONResponse) VisitGetURLsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -215,6 +527,15 @@ type StrictServerInterface interface {
 	// HealthCheck Health Check
 	// (GET /health)
 	HealthCheck(ctx context.Context, request HealthCheckRequestObject) (HealthCheckResponseObject, error)
+	// CreateURL Create URL
+	// (POST /url)
+	CreateURL(ctx context.Context, request CreateURLRequestObject) (CreateURLResponseObject, error)
+	// UpdateURL Update URL
+	// (PATCH /url/{id})
+	UpdateURL(ctx context.Context, request UpdateURLRequestObject) (UpdateURLResponseObject, error)
+	// GetURLs Get URLs List
+	// (GET /urls)
+	GetURLs(ctx context.Context, request GetURLsRequestObject) (GetURLsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -283,19 +604,115 @@ func (sh *strictHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CreateURL operation middleware
+func (sh *strictHandler) CreateURL(w http.ResponseWriter, r *http.Request) {
+	var request CreateURLRequestObject
+
+	var body CreateURLJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateURL(ctx, request.(CreateURLRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateURL")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateURLResponseObject); ok {
+		if err := validResponse.VisitCreateURLResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateURL operation middleware
+func (sh *strictHandler) UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateURLRequestObject
+
+	request.Id = id
+
+	var body UpdateURLJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateURL(ctx, request.(UpdateURLRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateURL")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateURLResponseObject); ok {
+		if err := validResponse.VisitUpdateURLResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetURLs operation middleware
+func (sh *strictHandler) GetURLs(w http.ResponseWriter, r *http.Request) {
+	var request GetURLsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetURLs(ctx, request.(GetURLsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetURLs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetURLsResponseObject); ok {
+		if err := validResponse.VisitGetURLsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"nJJPb9swDMW/isCzYqfNdtGty4ouQNYNLXIKclBkxlJj/akkdwsCffeBdpxh7W032vhR7/GRZ1DeBu/Q",
-	"5QTiXDgYd/Ag6L/LUmUq+9iBAJ1zSKKuW5N1v6+Ut7WdaRn7o6mTsaHDWR+7mZVOthihcGgwqWhCNt6B",
-	"gDs2UmzztGZJ+5jRYWS/TNbsx+rrsgIOnVHoEpKokxZBwMPjht0dDhg9eyBeduxnv++MYuuRZW+Lag78",
-	"v0zW+87vayuNq9er5f3j8z3ZziZ3JP381+73y1Ac3jCmcZ55Na9uiPcBnQwGBCyqm+oWOASZNcUJtUbZ",
-	"ZU1li0OW7zMZAaY0qiND1wRvXGYHH1nj1REjpeIDRkkdqwYEfBs6ltQAHCKm4F3CQe52/umjxsifyOnn",
-	"+WJaLbrBjgyhM2p4vH5JxJ8hKY1WUoW/JUVApcWUZIsg4Its2BO+9pgyvRki2csG0z/YGfIpEJ5yNK6F",
-	"Usjra28iNiC2V3DHJ9DvX1BlKOXD5WycnmYoHBKqPpp8ArHdcUi9tTKernOyKZgs20RCylvrHezK2Btp",
-	"gSC201XXtLmyu/Lv07u08+keL99lV/4MAA==",
+	"zFdNb+M2EP0rxLRHyZL8kQ/estk0DeCmRVJfNvCBFscWE4lUyVGyhqH/XlCy7KwdA5tdJNkbJT3ODGfe",
+	"m6FWkJqiNBo1OeArcGmGhWiWF9Ya6xf4VRRljn5ZoHNigcDhk5DsBv+r0BHUAZTWlGhJofsGtgJalh7u",
+	"yCq9gLoOujdmdo8pQe1fKT03HpwaTSIlv6xsDhwyotLxKFooyqpZLzVFVISZsNWDipzyUYWVzcNCaLFA",
+	"6wOR6FKrSlJGA4cz1qLY5GbMXGYsoUbLnhRl7O+rz+c9CCBXKWrXBKtF4UO7vJ6ws/kcrWGXHi9y9k81",
+	"y1XKxi2WPQ56MQQ/FGQ0y80sKoTS0fjq/OL69sKHTYp8huF2G+5f60MF8IjWteeJe3Ev8XhTohalAg6D",
+	"XtLrQwCloKxJfpShyCnzywU2udzNSQtgaYbpA0MtS6M0sbmxTJr0Aa3Pii+n8DuuJHD4s9lx7jdAABZd",
+	"abRra92Ph/s+WvzSRzqM4660qJtwRFnmKm2MR/fO6C3v/Op3i3Pg8Fu0JWbUfnVRS8mGMt/622Hj6D18",
+	"TnTWnbIOwGFaWUVL4HfTAFxVFMIuN5lgXepILBzwO6+6wmiY+q1RQ6MVlMa9UK5zi4KQaXzyrNgvTft9",
+	"cjNuCtOk4JORy1ed/5nC8WupLAKHftw/CpMk7J/8m4z4IObD0RcIoEDKjAQ+iPsBkHlG/7URz//9jtCZ",
+	"XcHc2EIQcJCCMCRVIAS7XWLrZgWoqwL43SBOAu9zEB8Hg/ikQQgI4N7BtG4jeanZ+Iwoi9LnnAwEXSDT",
+	"F/vQFk22wnqP6cmh8siPYvowHry9z2tD7Mxa89Sd8/TtfX6uWpNNL3w3TV9pQqtFzm7RPqJlHfCwvtfy",
+	"bPXXqdsLeiPtaKVk3ehbUJrtM2hSyrUF1pJzX+MtpPVRCisKJLTe0zPpgkznSXxyPAxH8WAUDo9PZ+Hp",
+	"Sf8olP3j0XAkklFykoCftcCbYQFBN++UhF3uB88yuVFsVTXIXZVN367xHPE45snoy882lJ1O8FNNYHio",
+	"hPLjBDl8H59/mErLX1iMWykdEqM7eC26RPIbHcuVo30JXiL5r/u3n9clQhEW7pUjV8nvV/c7jWclv6Mx",
+	"fMQU37wQ1orli9e2j9XqL6qcDfvHytG+eJqd3lQ7dKrmvyfyPyD1dAPeVdT6jrsZM+vnOtgFenMblH+o",
+	"p/X/AwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

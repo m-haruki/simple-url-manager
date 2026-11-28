@@ -8,22 +8,22 @@ import (
 	"github.com/m-haruki/simple-url-manager/internal/openapi"
 )
 
-type Common struct {
+type CommonHandler struct {
 	db *pgxpool.Pool
 	q  *sqlc.Queries
 }
 
-func New(db *pgxpool.Pool) *Common {
-	return &Common{
+func New(db *pgxpool.Pool) *CommonHandler {
+	return &CommonHandler{
 		db: db,
 		q:  sqlc.New(db),
 	}
 }
 
-func (c *Common) HealthCheck(ctx context.Context, request openapi.HealthCheckRequestObject) (openapi.HealthCheckResponseObject, error) {
-	err := c.q.Check(ctx)
+func (h *CommonHandler) HealthCheck(ctx context.Context, request openapi.HealthCheckRequestObject) (openapi.HealthCheckResponseObject, error) {
+	err := h.q.Check(ctx)
 	if err != nil {
-		return openapi.HealthCheck503JSONResponse{}, nil
+		return openapi.HealthCheck500JSONResponse{}, nil
 	}
 	return openapi.HealthCheck204Response{}, nil
 }

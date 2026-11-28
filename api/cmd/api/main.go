@@ -15,6 +15,7 @@ import (
 	"github.com/m-haruki/simple-url-manager/internal/db"
 	"github.com/m-haruki/simple-url-manager/internal/openapi"
 	"github.com/m-haruki/simple-url-manager/internal/swagger"
+	"github.com/m-haruki/simple-url-manager/internal/url"
 )
 
 func main() {
@@ -51,9 +52,15 @@ func run() error {
 	defer pool.Close()
 
 	// handler
-	common := common.New(pool)
+	type Handlers struct {
+		*common.CommonHandler
+		*url.UrlHandler
+	}
 	strictHandler := openapi.NewStrictHandler(
-		common,
+		&Handlers{
+			CommonHandler: common.New(pool),
+			UrlHandler:    url.New(pool),
+		},
 		nil,
 	)
 	openapi.HandlerFromMuxWithBaseURL(strictHandler, r, "/api")

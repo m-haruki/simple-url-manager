@@ -13,6 +13,8 @@ servers:
 tags:
   - name: common
     description: common
+  - name: url
+    description: url
 paths:
   /health:
     get:
@@ -25,17 +27,191 @@ paths:
       responses:
         '204':
           description: Healthy
-        '503':
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
           description: Unhealthy
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                required:
-                  - message
-                example:
-                  message: Bad Request
-components: {}
+                $ref: '#/components/schemas/Error'
+  /url:
+    post:
+      operationId: createURL
+      summary: Create URL
+      description: Create new URL.
+      tags:
+        - url
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                to:
+                  type: string
+                method:
+                  enum:
+                    - 301
+                    - 302
+                    - 307
+                    - 308
+                    - meta
+                    - js
+                expire:
+                  type: string
+                  format: date-time
+              required:
+                - to
+                - expire
+              example:
+                to: https://example.com
+                method: 302
+                expire: '2026-11-28T15:30:45Z'
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not Arrowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Duplicate URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /url/{id}:
+    patch:
+      operationId: updateURL
+      summary: Update URL
+      description: Update URL expire.
+      tags:
+        - url
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          example: dcf10874-5035-479b-9826-d27545a15181
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expire:
+                  type: string
+                  format: date-time
+              required:
+                - expire
+              example:
+                expire: '2026-11-28T16:00:15Z'
+      responses:
+        '204':
+          description: Updated
+        '403':
+          description: Not Arrowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /urls:
+    get:
+      operationId: getURLs
+      summary: Get URLs List
+      description: Get URLs list.
+      tags:
+        - url
+      security: []
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    to:
+                      type: string
+                    method:
+                      enum:
+                        - 301
+                        - 302
+                        - 307
+                        - 308
+                        - meta
+                        - js
+                    expire:
+                      type: string
+                      format: date-time
+                  required:
+                    - to
+                    - expire
+                  example:
+                    id: dcf10874-5035-479b-9826-d27545a15181
+                    to: https://example.com
+                    method: 302
+                    expire: '2026-11-28T15:30:45Z'
+        '403':
+          description: Not Arrowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+      example:
+        message: Bad Request
