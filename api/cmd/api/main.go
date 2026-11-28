@@ -51,6 +51,9 @@ func run() error {
 
 	// validation
 	spec, err := openapi.GetSpec()
+	if err != nil {
+		return err
+	}
 	r.Use(
 		nethttpmiddleware.OapiRequestValidatorWithOptions(
 			spec,
