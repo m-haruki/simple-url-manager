@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -40,6 +41,12 @@ func run() error {
 	// create router
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSONError(w, http.StatusNotFound, http.StatusText(http.StatusNotFound))
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSONError(w, http.StatusMethodNotAllowed, http.StatusText(http.StatusMethodNotAllowed))
+	})
 
 	// swagger(only dev env)
 	swagger.RegisterHandlers(r)
@@ -56,14 +63,21 @@ func run() error {
 		*common.CommonHandler
 		*url.UrlHandler
 	}
-	strictHandler := openapi.NewStrictHandler(
+	strictHandler := openapi.NewStrictHandlerWithOptions(
 		&Handlers{
 			CommonHandler: common.New(pool),
 			UrlHandler:    url.New(pool),
 		},
 		nil,
+		openapi.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc: writeBadRequestJSON,
+		},
 	)
-	openapi.HandlerFromMuxWithBaseURL(strictHandler, r, "/api")
+	openapi.HandlerWithOptions(strictHandler, openapi.ChiServerOptions{
+		BaseURL:          "/api",
+		BaseRouter:       r,
+		ErrorHandlerFunc: writeBadRequestJSON,
+	})
 	server := &http.Server{
 		Addr:    ":3000",
 		Handler: r,
@@ -75,4 +89,16 @@ func run() error {
 	// shutdown
 	<-ctx.Done()
 	return server.Shutdown(context.Background())
+}
+
+func writeBadRequestJSON(w http.ResponseWriter, _ *http.Request, err error) {
+	writeJSONError(w, http.StatusBadRequest, err.Error())
+}
+
+func writeJSONError(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(openapi.Error{Message: &message}); err != nil {
+		log.Printf("failed to write JSON error response: %v", err)
+	}
 }
