@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
 	"github.com/m-haruki/simple-url-manager/internal/common"
 	"github.com/m-haruki/simple-url-manager/internal/db"
@@ -42,11 +43,22 @@ func run() error {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSONError(w, http.StatusNotFound, http.StatusText(http.StatusNotFound))
+		writeJSONError(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 	})
 	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSONError(w, http.StatusMethodNotAllowed, http.StatusText(http.StatusMethodNotAllowed))
+		writeJSONError(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 	})
+
+	// validation
+	spec, err := openapi.GetSpec()
+	r.Use(
+		nethttpmiddleware.OapiRequestValidatorWithOptions(
+			spec,
+			&nethttpmiddleware.Options{
+				ErrorHandler: writeJSONError,
+			},
+		),
+	)
 
 	// swagger(only dev env)
 	swagger.RegisterHandlers(r)
@@ -92,12 +104,12 @@ func run() error {
 }
 
 func writeBadRequestJSON(w http.ResponseWriter, _ *http.Request, err error) {
-	writeJSONError(w, http.StatusBadRequest, err.Error())
+	writeJSONError(w, err.Error(), http.StatusBadRequest)
 }
 
-func writeJSONError(w http.ResponseWriter, status int, message string) {
+func writeJSONError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
+	w.WriteHeader(statusCode)
 	if err := json.NewEncoder(w).Encode(openapi.Error{Message: &message}); err != nil {
 		log.Printf("failed to write JSON error response: %v", err)
 	}
