@@ -9,13 +9,13 @@ import (
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 )
 
-func registerOpenapiHandlers(router *chi.Mux, pool *pgxpool.Pool) error {
+func registerOpenapiHandlers(r *chi.Mux, pool *pgxpool.Pool) error {
 	// validation
 	spec, err := openapi.GetSpec()
 	if err != nil {
 		return err
 	}
-	router.Use(
+	r.Use(
 		nethttpmiddleware.OapiRequestValidatorWithOptions(
 			spec,
 			&nethttpmiddleware.Options{
@@ -40,7 +40,7 @@ func registerOpenapiHandlers(router *chi.Mux, pool *pgxpool.Pool) error {
 		},
 	)
 	openapi.HandlerWithOptions(strictHandler, openapi.ChiServerOptions{
-		BaseRouter:       router,
+		BaseRouter:       r,
 		ErrorHandlerFunc: writeBadRequestJSON,
 	})
 	return nil

@@ -12,19 +12,31 @@ import (
 )
 
 func CreateServer(cfg config.Config, pool *pgxpool.Pool) (*http.Server, error) {
-	// create root router
-	router := chi.NewRouter()
-	router.Use(middleware.Logger)
-	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+	// create root r
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.CleanPath)
+	r.Use(middleware.RedirectSlashes)
+	r.Use(middleware.Compress(
+		5,
+		"text/html",
+		"text/css",
+		"text/javascript",
+		"application/javascript",
+		"application/json",
+		"image/svg+xml",
+	))
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSONError(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 	})
-	router.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSONError(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
 	})
 
 	// swagger(only dev env)
 	if cfg.AppEnv == "dev" {
-		swagger.RegisterHandlers(router)
+		swagger.RegisterHandlers(r)
 	}
 
 	// openapi
@@ -33,12 +45,12 @@ func CreateServer(cfg config.Config, pool *pgxpool.Pool) (*http.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	router.Mount("/api", apiRouter)
+	r.Mount("/api", apiRouter)
 
 	// serve
 	server := &http.Server{
 		Addr:    fmt.Sprintf(":%d", cfg.Port),
-		Handler: router,
+		Handler: r,
 	}
 	return server, nil
 }
