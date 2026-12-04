@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/m-haruki/simple-url-manager/internal/config"
+	"github.com/m-haruki/simple-url-manager/internal/redirect"
 	"github.com/m-haruki/simple-url-manager/internal/swagger"
 )
 
@@ -46,6 +47,9 @@ func CreateServer(cfg config.Config, pool *pgxpool.Pool) (*http.Server, error) {
 		return nil, err
 	}
 	r.Mount("/api", apiRouter)
+
+	// redirect
+	redirect.RegisterHandlers(r, pool)
 
 	// serve
 	server := &http.Server{
