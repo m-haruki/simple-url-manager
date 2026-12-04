@@ -3,6 +3,8 @@ package redirect
 import (
 	"database/sql"
 	"errors"
+	"fmt"
+	"io/fs"
 	"net/http"
 	"strings"
 	"time"
@@ -24,10 +26,10 @@ func RegisterHandlers(r *chi.Mux, db *pgxpool.Pool) {
 		})
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				w.WriteHeader(http.StatusNoContent) // 204
+				responseErrorPage(w, http.StatusNotFound)
 				return
 			}
-			w.WriteHeader(http.StatusInternalServerError) // 500
+			responseErrorPage(w, http.StatusInternalServerError)
 			return
 		}
 		var statusCode int = http.StatusMovedPermanently
@@ -39,4 +41,14 @@ func RegisterHandlers(r *chi.Mux, db *pgxpool.Pool) {
 		}
 		http.Redirect(w, r, res.ToUrl, statusCode)
 	})
+}
+
+func responseErrorPage(w http.ResponseWriter, statusCode int) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(statusCode)
+	pageData, err := fs.ReadFile(FS, fmt.Sprintf("%d.html", statusCode))
+	if err != nil {
+		return
+	}
+	w.Write(pageData)
 }
