@@ -1,11 +1,12 @@
 package main
 
 import (
-	"database/sql"
 	"fmt"
 	"log"
 	"os"
 
+	"github.com/m-haruki/simple-url-manager/internal/config"
+	"github.com/m-haruki/simple-url-manager/internal/db"
 	"github.com/m-haruki/simple-url-manager/internal/db/migrations"
 	"github.com/pressly/goose/v3"
 
@@ -20,8 +21,6 @@ func main() {
 }
 
 func run() error {
-	var err error
-
 	// get args
 	if len(os.Args) < 2 {
 		return fmt.Errorf("usage: migrate <status|up|down>")
@@ -31,18 +30,18 @@ func run() error {
 		return fmt.Errorf("usage: migrate <status|up|down>")
 	}
 
+	// get env
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
 	// connect db
-	var db *sql.DB
-	databaseUrl := os.Getenv("DATABASE_URL")
-	db, err = sql.Open("pgx", databaseUrl)
+	db, err := db.NewStdlib(cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	err = db.Ping()
-	if err != nil {
-		return err
-	}
 
 	// setting goose
 	goose.SetBaseFS(migrations.FS)
