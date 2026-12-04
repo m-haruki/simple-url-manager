@@ -2,19 +2,15 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"time"
 
 	"github.com/m-haruki/simple-url-manager/internal/config"
 	"github.com/m-haruki/simple-url-manager/internal/db"
-	"github.com/m-haruki/simple-url-manager/internal/swagger"
+	"github.com/m-haruki/simple-url-manager/internal/server"
 )
 
 func main() {
@@ -25,7 +21,7 @@ func main() {
 }
 
 func run() error {
-	// create context
+	// context
 	ctx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
@@ -33,7 +29,7 @@ func run() error {
 	)
 	defer stop()
 
-	// get env
+	// config
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -46,34 +42,20 @@ func run() error {
 	}
 	defer pool.Close()
 
-	// create root router
-	router := chi.NewRouter()
-	router.Use(middleware.Logger)
-	router.NotFound(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSONError(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
-	})
-	router.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSONError(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
-	})
-
-	// swagger(only dev env)
-	if cfg.AppEnv == "dev" {
-		swagger.RegisterHandlers(router)
+	// server
+	server, err := server.CreateServer(cfg, pool)
+	if err != nil {
+		return err
 	}
-
-	// openapi
-	apiRouter := chi.NewRouter()
-	registerOpenapiHandlers(apiRouter, pool)
-	router.Mount("/api", apiRouter)
-
-	// serve
-	server := &http.Server{
-		Addr:    fmt.Sprintf(":%d", cfg.Port),
-		Handler: router,
-	}
+	// server start
 	go server.ListenAndServe()
 
 	// shutdown
 	<-ctx.Done()
-	return server.Shutdown(context.Background())
+	shutdownCtx, cancel := context.WithTimeout(
+		context.Background(),
+		10*time.Second,
+	)
+	defer cancel()
+	return server.Shutdown(shutdownCtx)
 }
