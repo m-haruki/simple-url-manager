@@ -52,30 +52,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                slug:
-                  type: string
-                to:
-                  type: string
-                method:
-                  type: string
-                  enum:
-                    - "301"
-                    - "302"
-                expire:
-                  type: string
-                  format: date-time
-              required:
-                - slug
-                - to
-                - method
-                - expire
-              example:
-                slug: example
-                to: https://example.com
-                method: "302"
-                expire: 2026-11-28T15:30:45Z
+              $ref: "./schemas.yml#/components/schemas/Url"
       responses:
         "201":
           description: Created
@@ -104,10 +81,58 @@ paths:
               schema:
                 $ref: "./schemas.yml#/components/schemas/Error"
   /url/{id}:
-    patch:
-      operationId: updateURL
-      summary: Update URL
-      description: Update URL expire.
+    # patch:
+    #   operationId: updateURL
+    #   summary: Update URL
+    #   description: Update URL.
+    #   tags:
+    #     - url
+    #   security: []
+    #   parameters:
+    #     - name: id
+    #       in: path
+    #       required: true
+    #       schema:
+    #         type: string
+    #         format: uuid
+    #       example: dcf10874-5035-479b-9826-d27545a15181
+    #   requestBody:
+    #     required: true
+    #     content:
+    #       application/json:
+    #         schema:
+    #           $ref: "./schemas.yml#/components/schemas/UrlOptional"
+    #   responses:
+    #     "204":
+    #       description: Updated
+    #     "400":
+    #       description: Bad Request
+    #       content:
+    #         application/json:
+    #           schema:
+    #             $ref: "./schemas.yml#/components/schemas/Error"
+    #     "403":
+    #       description: Not Arrowed
+    #       content:
+    #         application/json:
+    #           schema:
+    #             $ref: "./schemas.yml#/components/schemas/Error"
+    #     "404":
+    #       description: Not Found
+    #       content:
+    #         application/json:
+    #           schema:
+    #             $ref: "./schemas.yml#/components/schemas/Error"
+    #     "500":
+    #       description: Internal Server Error
+    #       content:
+    #         application/json:
+    #           schema:
+    #             $ref: "./schemas.yml#/components/schemas/Error"
+    delete:
+      operationId: deleteURL
+      summary: Delete URL
+      description: Delete URL.
       tags:
         - url
       security: []
@@ -119,20 +144,6 @@ paths:
             type: string
             format: uuid
           example: dcf10874-5035-479b-9826-d27545a15181
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                expire:
-                  type: string
-                  format: date-time
-              required:
-                - expire
-              example:
-                expire: 2026-11-28T16:00:15Z
       responses:
         "204":
           description: Updated
@@ -176,7 +187,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "./schemas.yml#/components/schemas/Url"
+                  $ref: "./schemas.yml#/components/schemas/UrlWithId"
         "403":
           description: Not Arrowed
           content:

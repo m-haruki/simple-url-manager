@@ -11,16 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteUrl = `-- name: DeleteUrl :exec
+DELETE FROM urls WHERE id = $1
+`
+
+func (q *Queries) DeleteUrl(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUrl, id)
+	return err
+}
+
 const insertUrl = `-- name: InsertUrl :exec
-INSERT INTO urls (slug, to_url, method, created_at, expire) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO urls (slug, to_url, method, start_at, end_at) VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertUrlParams struct {
-	Slug      string
-	ToUrl     string
-	Method    string
-	CreatedAt pgtype.Timestamptz
-	Expire    pgtype.Timestamptz
+	Slug    string
+	ToUrl   string
+	Method  string
+	StartAt pgtype.Timestamptz
+	EndAt   pgtype.Timestamptz
 }
 
 func (q *Queries) InsertUrl(ctx context.Context, arg InsertUrlParams) error {
@@ -28,43 +37,52 @@ func (q *Queries) InsertUrl(ctx context.Context, arg InsertUrlParams) error {
 		arg.Slug,
 		arg.ToUrl,
 		arg.Method,
-		arg.CreatedAt,
-		arg.Expire,
+		arg.StartAt,
+		arg.EndAt,
 	)
 	return err
 }
 
-const isAliveSlug = `-- name: IsAliveSlug :one
-SELECT EXISTS (SELECT 1 FROM urls WHERE expire > $1 AND slug = $2) FOR UPDATE
+const isDuplicateSlug = `-- name: IsDuplicateSlug :one
+SELECT EXISTS (SELECT 1 FROM urls WHERE slug = $1 AND $2 <= end_at AND start_at <= $3) FOR UPDATE
 `
 
-type IsAliveSlugParams struct {
-	Now  pgtype.Timestamptz
-	Slug string
+type IsDuplicateSlugParams struct {
+	Slug    string
+	StartAt pgtype.Timestamptz
+	EndAt   pgtype.Timestamptz
 }
 
-func (q *Queries) IsAliveSlug(ctx context.Context, arg IsAliveSlugParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isAliveSlug, arg.Now, arg.Slug)
+func (q *Queries) IsDuplicateSlug(ctx context.Context, arg IsDuplicateSlugParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isDuplicateSlug, arg.Slug, arg.StartAt, arg.EndAt)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
-const selectUrlExpire = `-- name: SelectUrlExpire :one
-SELECT expire FROM urls WHERE id = $1 FOR UPDATE
+const selectUrlEnd = `-- name: SelectUrlEnd :one
+SELECT start_at FROM urls WHERE id = $1 AND $2 <= end_at FOR UPDATE
 `
 
-func (q *Queries) SelectUrlExpire(ctx context.Context, id pgtype.UUID) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, selectUrlExpire, id)
-	var expire pgtype.Timestamptz
-	err := row.Scan(&expire)
-	return expire, err
+type SelectUrlEndParams struct {
+	ID  pgtype.UUID
+	Now pgtype.Timestamptz
+}
+
+func (q *Queries) SelectUrlEnd(ctx context.Context, arg SelectUrlEndParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, selectUrlEnd, arg.ID, arg.Now)
+	var start_at pgtype.Timestamptz
+	err := row.Scan(&start_at)
+	return start_at, err
 }
 
 const selectUrls = `-- name: SelectUrls :many
-SELECT id, slug, to_url, method, created_at, expire FROM urls
+
+SELECT id, slug, to_url, method, start_at, end_at FROM urls
 `
 
+// -- name: UpdateUrl :exec
+// UPDATE urls SET expire = sqlc.arg(expire) WHERE id = sqlc.arg(id);
 func (q *Queries) SelectUrls(ctx context.Context) ([]Url, error) {
 	rows, err := q.db.Query(ctx, selectUrls)
 	if err != nil {
@@ -79,8 +97,8 @@ func (q *Queries) SelectUrls(ctx context.Context) ([]Url, error) {
 			&i.Slug,
 			&i.ToUrl,
 			&i.Method,
-			&i.CreatedAt,
-			&i.Expire,
+			&i.StartAt,
+			&i.EndAt,
 		); err != nil {
 			return nil, err
 		}
@@ -92,16 +110,16 @@ func (q *Queries) SelectUrls(ctx context.Context) ([]Url, error) {
 	return items, nil
 }
 
-const updateUrl = `-- name: UpdateUrl :exec
-UPDATE urls SET expire = $1 WHERE id = $2
+const updateUrlEnd = `-- name: UpdateUrlEnd :exec
+UPDATE urls SET end_at = $1 WHERE id = $2
 `
 
-type UpdateUrlParams struct {
-	Expire pgtype.Timestamptz
-	ID     pgtype.UUID
+type UpdateUrlEndParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
 }
 
-func (q *Queries) UpdateUrl(ctx context.Context, arg UpdateUrlParams) error {
-	_, err := q.db.Exec(ctx, updateUrl, arg.Expire, arg.ID)
+func (q *Queries) UpdateUrlEnd(ctx context.Context, arg UpdateUrlEndParams) error {
+	_, err := q.db.Exec(ctx, updateUrlEnd, arg.Now, arg.ID)
 	return err
 }

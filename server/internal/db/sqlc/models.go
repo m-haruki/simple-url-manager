@@ -9,10 +9,10 @@ import (
 )
 
 type Url struct {
-	ID        pgtype.UUID
-	Slug      string
-	ToUrl     string
-	Method    string
-	CreatedAt pgtype.Timestamptz
-	Expire    pgtype.Timestamptz
+	ID      pgtype.UUID
+	Slug    string
+	ToUrl   string
+	Method  string
+	StartAt pgtype.Timestamptz
+	EndAt   pgtype.Timestamptz
 }

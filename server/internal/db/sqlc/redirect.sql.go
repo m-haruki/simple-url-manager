@@ -12,7 +12,7 @@ import (
 )
 
 const selectTargetUrl = `-- name: SelectTargetUrl :one
-SELECT to_url, method FROM urls WHERE expire > $1 AND slug = $2
+SELECT to_url, method FROM urls WHERE start_at <= $1 AND $1 <= end_at AND slug = $2
 `
 
 type SelectTargetUrlParams struct {

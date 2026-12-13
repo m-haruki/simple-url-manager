@@ -39,18 +39,18 @@ func (e UrlMethod) Valid() bool {
 	}
 }
 
-// Defines values for CreateURLJSONBodyMethod.
+// Defines values for UrlWithIdMethod.
 const (
-	CreateURLJSONBodyMethodN301 CreateURLJSONBodyMethod = "301"
-	CreateURLJSONBodyMethodN302 CreateURLJSONBodyMethod = "302"
+	UrlWithIdMethodN301 UrlWithIdMethod = "301"
+	UrlWithIdMethodN302 UrlWithIdMethod = "302"
 )
 
-// Valid indicates whether the value is a known member of the CreateURLJSONBodyMethod enum.
-func (e CreateURLJSONBodyMethod) Valid() bool {
+// Valid indicates whether the value is a known member of the UrlWithIdMethod enum.
+func (e UrlWithIdMethod) Valid() bool {
 	switch e {
-	case CreateURLJSONBodyMethodN301:
+	case UrlWithIdMethodN301:
 		return true
-	case CreateURLJSONBodyMethodN302:
+	case UrlWithIdMethodN302:
 		return true
 	default:
 		return false
@@ -62,40 +62,33 @@ type Error struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// Url Example: {"created_at":"2026-11-28T15:20:15Z","expire":"2026-11-28T15:30:45Z","id":"dcf10874-5035-479b-9826-d27545a15181","method":"302","slug":"example","to":"https://example.com"}
+// Url Example: {"end_at":"2026-11-28T15:30:45Z","method":"302","slug":"example","start_at":"2026-11-28T15:20:15Z","to":"https://example.com"}
 type Url struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Expire    time.Time          `json:"expire"`
-	Id        openapi_types.UUID `json:"id"`
-	Method    UrlMethod          `json:"method"`
-	Slug      string             `json:"slug"`
-	To        string             `json:"to"`
+	EndAt   time.Time `json:"end_at"`
+	Method  UrlMethod `json:"method"`
+	Slug    string    `json:"slug"`
+	StartAt time.Time `json:"start_at"`
+	To      string    `json:"to"`
 }
 
 // UrlMethod defines model for Url.Method.
 type UrlMethod string
 
-// CreateURLJSONBody defines body for CreateURL for application/json ContentType.
-type CreateURLJSONBody struct {
-	Expire time.Time               `json:"expire"`
-	Method CreateURLJSONBodyMethod `json:"method"`
-	Slug   string                  `json:"slug"`
-	To     string                  `json:"to"`
+// UrlWithId Example: {"end_at":"2026-11-28T15:30:45Z","id":"dcf10874-5035-479b-9826-d27545a15181","method":"302","slug":"example","start_at":"2026-11-28T15:20:15Z","to":"https://example.com"}
+type UrlWithId struct {
+	EndAt   time.Time          `json:"end_at"`
+	Id      openapi_types.UUID `json:"id"`
+	Method  UrlWithIdMethod    `json:"method"`
+	Slug    string             `json:"slug"`
+	StartAt time.Time          `json:"start_at"`
+	To      string             `json:"to"`
 }
 
-// CreateURLJSONBodyMethod defines model for CreateURLJSONBody.Method.
-type CreateURLJSONBodyMethod string
-
-// UpdateURLJSONBody defines body for UpdateURL for application/json ContentType.
-type UpdateURLJSONBody struct {
-	Expire time.Time `json:"expire"`
-}
+// UrlWithIdMethod defines model for UrlWithId.Method.
+type UrlWithIdMethod string
 
 // CreateURLJSONRequestBody defines body for CreateURL for application/json ContentType.
-type CreateURLJSONRequestBody CreateURLJSONBody
-
-// UpdateURLJSONRequestBody defines body for UpdateURL for application/json ContentType.
-type UpdateURLJSONRequestBody UpdateURLJSONBody
+type CreateURLJSONRequestBody = Url
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -105,9 +98,9 @@ type ServerInterface interface {
 	// CreateURL Create URL
 	// (POST /url)
 	CreateURL(w http.ResponseWriter, r *http.Request)
-	// UpdateURL Update URL
-	// (PATCH /url/{id})
-	UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeleteURL Delete URL
+	// (DELETE /url/{id})
+	DeleteURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetURLs Get URLs List
 	// (GET /urls)
 	GetURLs(w http.ResponseWriter, r *http.Request)
@@ -128,9 +121,9 @@ func (_ Unimplemented) CreateURL(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateURL Update URL
-// (PATCH /url/{id})
-func (_ Unimplemented) UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+// DeleteURL Delete URL
+// (DELETE /url/{id})
+func (_ Unimplemented) DeleteURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -177,8 +170,8 @@ func (siw *ServerInterfaceWrapper) CreateURL(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateURL operation middleware
-func (siw *ServerInterfaceWrapper) UpdateURL(w http.ResponseWriter, r *http.Request) {
+// DeleteURL operation middleware
+func (siw *ServerInterfaceWrapper) DeleteURL(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -193,7 +186,7 @@ func (siw *ServerInterfaceWrapper) UpdateURL(w http.ResponseWriter, r *http.Requ
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateURL(w, r, id)
+		siw.Handler.DeleteURL(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -338,7 +331,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/url", wrapper.CreateURL)
 	})
 	r.Group(func(r chi.Router) {
-		r.Patch(options.BaseURL+"/url/{id}", wrapper.UpdateURL)
+		r.Delete(options.BaseURL+"/url/{id}", wrapper.DeleteURL)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/urls", wrapper.GetURLs)
@@ -462,26 +455,25 @@ func (response CreateURL500JSONResponse) VisitCreateURLResponse(w http.ResponseW
 	return err
 }
 
-type UpdateURLRequestObject struct {
-	Id   openapi_types.UUID `json:"id"`
-	Body *UpdateURLJSONRequestBody
+type DeleteURLRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
-type UpdateURLResponseObject interface {
-	VisitUpdateURLResponse(w http.ResponseWriter) error
+type DeleteURLResponseObject interface {
+	VisitDeleteURLResponse(w http.ResponseWriter) error
 }
 
-type UpdateURL204Response struct {
+type DeleteURL204Response struct {
 }
 
-func (response UpdateURL204Response) VisitUpdateURLResponse(w http.ResponseWriter) error {
+func (response DeleteURL204Response) VisitDeleteURLResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type UpdateURL400JSONResponse Error
+type DeleteURL400JSONResponse Error
 
-func (response UpdateURL400JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+func (response DeleteURL400JSONResponse) VisitDeleteURLResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -493,9 +485,9 @@ func (response UpdateURL400JSONResponse) VisitUpdateURLResponse(w http.ResponseW
 	return err
 }
 
-type UpdateURL403JSONResponse Error
+type DeleteURL403JSONResponse Error
 
-func (response UpdateURL403JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+func (response DeleteURL403JSONResponse) VisitDeleteURLResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -507,9 +499,9 @@ func (response UpdateURL403JSONResponse) VisitUpdateURLResponse(w http.ResponseW
 	return err
 }
 
-type UpdateURL404JSONResponse Error
+type DeleteURL404JSONResponse Error
 
-func (response UpdateURL404JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+func (response DeleteURL404JSONResponse) VisitDeleteURLResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -521,9 +513,9 @@ func (response UpdateURL404JSONResponse) VisitUpdateURLResponse(w http.ResponseW
 	return err
 }
 
-type UpdateURL500JSONResponse Error
+type DeleteURL500JSONResponse Error
 
-func (response UpdateURL500JSONResponse) VisitUpdateURLResponse(w http.ResponseWriter) error {
+func (response DeleteURL500JSONResponse) VisitDeleteURLResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -542,7 +534,7 @@ type GetURLsResponseObject interface {
 	VisitGetURLsResponse(w http.ResponseWriter) error
 }
 
-type GetURLs200JSONResponse []Url
+type GetURLs200JSONResponse []UrlWithId
 
 func (response GetURLs200JSONResponse) VisitGetURLsResponse(w http.ResponseWriter) error {
 
@@ -592,9 +584,9 @@ type StrictServerInterface interface {
 	// CreateURL Create URL
 	// (POST /url)
 	CreateURL(ctx context.Context, request CreateURLRequestObject) (CreateURLResponseObject, error)
-	// UpdateURL Update URL
-	// (PATCH /url/{id})
-	UpdateURL(ctx context.Context, request UpdateURLRequestObject) (UpdateURLResponseObject, error)
+	// DeleteURL Delete URL
+	// (DELETE /url/{id})
+	DeleteURL(ctx context.Context, request DeleteURLRequestObject) (DeleteURLResponseObject, error)
 	// GetURLs Get URLs List
 	// (GET /urls)
 	GetURLs(ctx context.Context, request GetURLsRequestObject) (GetURLsResponseObject, error)
@@ -697,32 +689,25 @@ func (sh *strictHandler) CreateURL(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateURL operation middleware
-func (sh *strictHandler) UpdateURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request UpdateURLRequestObject
+// DeleteURL operation middleware
+func (sh *strictHandler) DeleteURL(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteURLRequestObject
 
 	request.Id = id
 
-	var body UpdateURLJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateURL(ctx, request.(UpdateURLRequestObject))
+		return sh.ssi.DeleteURL(ctx, request.(DeleteURLRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateURL")
+		handler = middleware(handler, "DeleteURL")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateURLResponseObject); ok {
-		if err := validResponse.VisitUpdateURLResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteURLResponseObject); ok {
+		if err := validResponse.VisitDeleteURLResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -759,22 +744,22 @@ func (sh *strictHandler) GetURLs(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"nnbC+4SsXxjdbbb+XXv7gqSuk6If9bT+awA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
